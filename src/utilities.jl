@@ -521,7 +521,6 @@ end
 # ---- filter an active set by a set of (lower, upper) fixings ----
 function filter_active_set_by_bounds(active_set, tree, lower, upper)
     atol = tree.options.atol
-    AS = typeof(active_set)
 
     kept = Tuple{Float64,eltype(active_set.atoms)}[]
     for (λ, v) in active_set
@@ -539,7 +538,11 @@ function filter_active_set_by_bounds(active_set, tree, lower, upper)
 
     isempty(kept) && return nothing
     total = sum(first, kept)
-    return AS([(w / total, v) for (w, v) in kept])
+
+    # Use the non-parametric constructor which accepts (weight, atom) tuples.
+    # The parametric `ActiveSet{AT,R,IT}` only has a 3-arg (atoms, weights, x)
+    # constructor, so `AS([...])` is invalid.
+    return FrankWolfe.ActiveSet([(w / total, v) for (w, v) in kept])
 end
 
 """
@@ -612,6 +615,22 @@ function apply_orbital_fixing!(varbounds::IntegerBounds, orbits_fn::Function)
     end
 
     return S
+end
+
+"""Return a fresh single-atom active set whose atom satisfies `varbounds`.
+Returns `nothing` if the bounds are infeasible (caller should prune)."""
+function fresh_active_set(tree, varbounds, n_vars)
+    build_LMO(
+        tree.root.problem.tlmo,
+        tree.root.problem.integer_variable_bounds,
+        varbounds,
+        tree.root.problem.integer_variables,
+    )
+    if check_feasibility(tree.root.problem.tlmo) == INFEASIBLE
+        return nothing
+    end
+    v = compute_extreme_point(tree.root.problem.tlmo, ones(n_vars))
+    return FrankWolfe.ActiveSet([(1.0, v)])
 end
 
 # utility function to print the values of the parameters

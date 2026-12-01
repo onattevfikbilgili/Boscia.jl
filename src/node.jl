@@ -854,8 +854,20 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
         # Empty filter -> fall back to the parent's active set; the child LMO
         # will only accept vertices that satisfy the new local bounds, so the
         # FW loop will simply discard infeasible ones on the first LMO call.
-        active_set_left  === nothing && (active_set_left  = node.active_set)
-        active_set_right === nothing && (active_set_right = node.active_set)
+        if active_set_left === nothing
+            active_set_left = fresh_active_set(tree, varbounds_left,
+                                               length(node.active_set.x))
+            if active_set_left === nothing
+                user_prune_left = true
+            end
+        end
+        if active_set_right === nothing
+            active_set_right = fresh_active_set(tree, varbounds_right,
+                                                length(node.active_set.x))
+            if active_set_right === nothing
+                user_prune_right = true
+            end
+        end
 
         pre_left  = node.pre_computed_set
         pre_right = node.pre_computed_set
@@ -1007,8 +1019,20 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
         # Empty filter -> fall back to the parent's active set; the child LMO
         # will only accept vertices that satisfy the new local bounds, so the
         # FW loop will simply discard infeasible ones on the first LMO call.
-        active_set_left  === nothing && (active_set_left  = node.active_set)
-        active_set_right === nothing && (active_set_right = node.active_set)
+        if active_set_left === nothing
+            active_set_left = fresh_active_set(tree, varbounds_left,
+                                               length(node.active_set.x))
+            if active_set_left === nothing
+                user_prune_left = true
+            end
+        end
+        if active_set_right === nothing
+            active_set_right = fresh_active_set(tree, varbounds_right,
+                                                length(node.active_set.x))
+            if active_set_right === nothing
+                user_prune_right = true
+            end
+        end
 
         pre_left  = node.pre_computed_set
         pre_right = node.pre_computed_set
