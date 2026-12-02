@@ -575,8 +575,8 @@ Helper function that repeatedly applies the user specified propagation routine
 """
 function apply_propagation_routine!(tree::BnBTree, lower_bounds, upper_bounds)
     user_defined_routine! = tree.root.options[:propagation_routine]
-    newly_propagated_bounds = user_defined_routine!(lower_bounds,upper_bounds)#returns an array of variables for which new variables have been propagated
-    return newly_propagated_bounds
+    feasibility_info, newly_propagated_bounds = user_defined_routine!(lower_bounds,upper_bounds)#returns an array of variables for which new variables have been propagated
+    return feasibility_info, newly_propagated_bounds
 end
 
 """

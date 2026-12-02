@@ -821,15 +821,15 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
 	push!(varbounds_right.lower_bounds, (vidx => ceil(x[vidx])))
 
     #compute the bound propagations from the user provided propagation routine
-    prop_info_left = apply_propagation_routine!(tree,varbounds_left.lower_bounds,varbounds_left.upper_bounds)
-    prop_info_right = apply_propagation_routine!(tree,varbounds_right.lower_bounds,varbounds_right.upper_bounds)
+    infeasible_left, prop_info_left = apply_propagation_routine!(tree,varbounds_left.lower_bounds,varbounds_left.upper_bounds)
+    infeasible_right, prop_info_right = apply_propagation_routine!(tree,varbounds_right.lower_bounds,varbounds_right.upper_bounds)
 
     #pseudocost branching info
     left_distance = x[vidx] - floor(x[vidx])
     right_distance = ceil(x[vidx]) - x[vidx]
 
     #branch callbacks
-    user_prune_left, user_prune_right = false, false
+    user_prune_left, user_prune_right = false || !(infeasible_left), false || !(infeasible_right)
     if tree.root.options[:branch_callback] !== nothing
         user_prune_left, user_prune_right =
             tree.root.options[:branch_callback](tree, node, vidx)
@@ -970,9 +970,10 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
 
     fixing_fn = get(tree.root.options, :orbital_fixing_orbits, nothing)
     # left loop: run propagation and orbital fixing to a fixpoint
+    infeasible_left = false
     fixed_new_variables = true
-    while fixed_new_variables
-        prop_info_left = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
+    while fixed_new_variables && !(infeasible_left)
+        infeasible_left, prop_info_left = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
         S_left = fixing_fn === nothing ? Int[] :
                  apply_orbital_fixing!(varbounds_left, fixing_fn)
         fixed_new_variables = !isempty(S_left) || !isempty(prop_info_left)
@@ -980,9 +981,10 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     end
 
     # right loop
+    infeasible_right = false
     fixed_new_variables = true
-    while fixed_new_variables
-        prop_info_right = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
+    while fixed_new_variables && !(infeasible_right)
+        infeasible_right, prop_info_right = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
         S_right = fixing_fn === nothing ? Int[] :
                   apply_orbital_fixing!(varbounds_right, fixing_fn)
         fixed_new_variables = !isempty(S_right) || !isempty(prop_info_right)
@@ -994,7 +996,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     right_distance = ceil(x[vidx]) - x[vidx]
 
     #branch callbacks
-    user_prune_left, user_prune_right = false, false
+    user_prune_left, user_prune_right = false || !(infeasible_left), false || !(infeasible_right)
     if tree.root.options[:branch_callback] !== nothing
         user_prune_left, user_prune_right =
             tree.root.options[:branch_callback](tree, node, vidx)
