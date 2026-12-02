@@ -971,37 +971,35 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     fixing_fn = get(tree.root.options, :orbital_fixing_orbits, nothing)
     # left loop: run propagation and orbital fixing to a fixpoint
     infeasible_left = false
-    fixed_new_variables = true
-    while fixed_new_variables && !(infeasible_left)
-        infeasible_left, prop_info_left = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
-        S_left = fixing_fn === nothing ? Int[] :
-                 apply_orbital_fixing!(varbounds_left, fixing_fn)
-        fixed_new_variables = !isempty(S_left) || !isempty(prop_info_left)
-        #extra_fixings_left += length(prop_info_left) + length(S_left)
-    end
+    while true
+    	infeasible_left, _ = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
+    	infeasible_left && break
+    	S_left = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_left, fixing_fn)
+    	isempty(S_left) && break
+	end
 
     # right loop
     infeasible_right = false
-    fixed_new_variables = true
-    while fixed_new_variables && !(infeasible_right)
-        infeasible_right, prop_info_right = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
-        S_right = fixing_fn === nothing ? Int[] :
-                  apply_orbital_fixing!(varbounds_right, fixing_fn)
-        fixed_new_variables = !isempty(S_right) || !isempty(prop_info_right)
-        #extra_fixings_right += length(prop_info_right) + length(S_right)
-    end
+    while true
+    	infeasible_right, _ = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_tight.upper_bounds)
+    	infeasible_right && break
+    	S_right = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_right, fixing_fn)
+    	isempty(S_right) && break
+	end
 
     #pseudocost branching info
     left_distance = x[vidx] - floor(x[vidx])
     right_distance = ceil(x[vidx]) - x[vidx]
 
     #branch callbacks
-    user_prune_left, user_prune_right = false || !(infeasible_left), false || !(infeasible_right)
-    if tree.root.options[:branch_callback] !== nothing
-        user_prune_left, user_prune_right =
-            tree.root.options[:branch_callback](tree, node, vidx)
-    end
-
+    user_prune_left  = infeasible_left
+	user_prune_right = infeasible_right
+	if tree.root.options[:branch_callback] !== nothing
+    	cb_l, cb_r = tree.root.options[:branch_callback](tree, node, vidx)
+    	user_prune_left  |= cb_l
+	    user_prune_right |= cb_r
+	end
+	
     #Active set filtering if FW variant is not decomposition invariant
     is_di = typeof(tree.root.options[:variant]) <: DecompositionInvariant || typeof(tree.root.options[:variant]) <: SimpleFrankWolfe
 
