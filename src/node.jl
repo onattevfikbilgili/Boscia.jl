@@ -829,11 +829,13 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     right_distance = ceil(x[vidx]) - x[vidx]
 
     #branch callbacks
-    user_prune_left, user_prune_right = false || !(infeasible_left), false || !(infeasible_right)
-    if tree.root.options[:branch_callback] !== nothing
-        user_prune_left, user_prune_right =
-            tree.root.options[:branch_callback](tree, node, vidx)
-    end
+    user_prune_left  = infeasible_left
+	user_prune_right = infeasible_right
+	if tree.root.options[:branch_callback] !== nothing
+    	cb_l, cb_r = tree.root.options[:branch_callback](tree, node, vidx)
+    	user_prune_left  |= cb_l
+    	user_prune_right |= cb_r
+	end
 
     #Active set filtering if FW variant is not decomposition invariant
     is_di = typeof(tree.root.options[:variant]) <: DecompositionInvariant || typeof(tree.root.options[:variant]) <: SimpleFrankWolfe
