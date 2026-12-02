@@ -981,7 +981,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     # right loop
     infeasible_right = false
     while true
-    	infeasible_right, _ = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_tight.upper_bounds)
+    	infeasible_right, _ = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
     	infeasible_right && break
     	S_right = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_right, fixing_fn)
     	isempty(S_right) && break
