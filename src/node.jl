@@ -657,6 +657,7 @@ function get_orbital_branching_nodes_info(
 )
     is_valid_split(tree, rep) ||
         error("Orbital branching: representative $rep was already branched on!")
+    #println("Current node depth is = ", get_binary_node_depth(node))
     #extra_fixings_left = 0
     #extra_fixings_right = 0
     x = get_relaxed_values(tree, node)
@@ -813,6 +814,10 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     primal = tree.root.problem.f(x)
     lower_bound_base = primal - node.dual_gap
     @assert isfinite(lower_bound_base)
+    
+    #println("Current node depth is = ", get_binary_node_depth(node))
+    #extra_fixings_left = 0
+    #extra_fixings_right = 0
 
     #compute new left and right lower- / upper- bounds
     varbounds_left  = copy(node.local_bounds)
@@ -823,10 +828,17 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     #compute the bound propagations from the user provided propagation routine
     infeasible_left, prop_info_left = apply_propagation_routine!(tree,varbounds_left.lower_bounds,varbounds_left.upper_bounds)
     infeasible_right, prop_info_right = apply_propagation_routine!(tree,varbounds_right.lower_bounds,varbounds_right.upper_bounds)
+    #extra_fixings_left += prop_info_left
+    #extra_fixings_right += prop_info_right
 
     #pseudocost branching info
     left_distance = x[vidx] - floor(x[vidx])
     right_distance = ceil(x[vidx]) - x[vidx]
+    
+    #println("Extra fixings left = ", extra_fixings_left)
+    #println("Pruned left child: ", user_prune_left)
+    #println("Extra fixings right = ", extra_fixings_right)
+    #println("Pruned left child: ", user_prune_right)
 
     #branch callbacks
     user_prune_left  = infeasible_left
@@ -947,6 +959,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
         end
     end
     O === nothing && return
+    #println("Current node depth is = ", get_binary_node_depth(node))
     #extra_fixings_left = 0
     #extra_fixings_right = 0
     
@@ -974,19 +987,21 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     # left loop: run propagation and orbital fixing to a fixpoint
     infeasible_left = false
     while true
-    	infeasible_left, _ = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
+    	infeasible_left, pil = apply_propagation_routine!(tree, varbounds_left.lower_bounds, varbounds_left.upper_bounds)
     	infeasible_left && break
     	S_left = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_left, fixing_fn)
     	isempty(S_left) && break
+    	#extra_fixings_left += length(S_left) + length(pil)
 	end
 
     # right loop
     infeasible_right = false
     while true
-    	infeasible_right, _ = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
+    	infeasible_right, pir = apply_propagation_routine!(tree, varbounds_right.lower_bounds, varbounds_right.upper_bounds)
     	infeasible_right && break
     	S_right = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_right, fixing_fn)
     	isempty(S_right) && break
+    	#extra_fixings_right += length(S_right) + length(pir)
 	end
 
     #pseudocost branching info
@@ -1043,7 +1058,9 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     fw_dual_gap_limit = max(tree.root.options[:dual_gap_decay_factor] * node.fw_dual_gap_limit, tree.root.options[:min_node_fw_epsilon])
     
     #println("Extra fixings left = ", extra_fixings_left)
+    #println("Pruned left child: ", user_prune_left)
     #println("Extra fixings right = ", extra_fixings_right)
+    #println("Pruned left child: ", user_prune_right)
 
     #node info
     info_left = (

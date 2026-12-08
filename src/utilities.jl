@@ -566,6 +566,23 @@ function get_node_objective_gradient(tree::BnBTree, node::FrankWolfeNode)
     return builder(int_vars, lb, ub)
 end
 
+function get_binary_node_depth(node::FrankWolfeNode)
+	depth = 0
+	#get variable bound information
+    for (i, v) in node.local_bounds.lower_bounds
+        if Int(round(v)) == 1 #variable is fixed to one
+        	depth += 1
+        end
+    end
+    for (i, v) in node.local_bounds.upper_bounds
+        if Int(round(v)) == 0 #variable is fixed to zero
+        	depth += 1
+        end
+    end
+    return depth
+end
+
+
 """
     apply_propagation_routine(tree::BnBTree, lower_bounds, upper_bounds)
 
