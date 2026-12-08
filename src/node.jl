@@ -657,9 +657,12 @@ function get_orbital_branching_nodes_info(
 )
     is_valid_split(tree, rep) ||
         error("Orbital branching: representative $rep was already branched on!")
-    #println("Current node depth is = ", get_binary_node_depth(node))
-    #extra_fixings_left = 0
-    #extra_fixings_right = 0
+        
+    if tree.root.options[:fixings_verbose]
+    	println("Current node depth is = ", get_binary_node_depth(node))
+    end
+    extra_fixings_left = 0
+    extra_fixings_right = 0
     x = get_relaxed_values(tree, node)
     primal = tree.root.problem.f(x)
     lower_bound_base = primal - node.dual_gap
@@ -670,7 +673,7 @@ function get_orbital_branching_nodes_info(
     left_upper  = Dict{Int,Float64}()
     right_lower = Dict{Int,Float64}()
     right_upper = Dict(i => 0.0 for i in orbit)
-    #extra_fixings_right += length(orbit) - 1
+    extra_fixings_right += length(orbit) - 1
 
     # ---- pseudocost bookkeeping ----
     left_distance  = x[rep] - floor(x[rep])
@@ -735,16 +738,19 @@ function get_orbital_branching_nodes_info(
         S_right = apply_orbital_fixing!(varbounds_right, fixing_fn)
         isempty(S_left)  || @debug "Orbital fixing (left)  fixed $(length(S_left)) vars:  $S_left"
         isempty(S_right) || @debug "Orbital fixing (right) fixed $(length(S_right)) vars: $S_right"
-        #extra_fixings_left += length(S_left)
-    	#extra_fixings_right += length(S_right)
+        extra_fixings_left += length(S_left)
+    	extra_fixings_right += length(S_right)
     end
     fw_dual_gap_limit = max(
         tree.root.options[:dual_gap_decay_factor] * node.fw_dual_gap_limit,
         tree.root.options[:min_node_fw_epsilon],
     )
-    #println("Extra fixings left = ", extra_fixings_left)
-    #println("Extra fixings right = ", extra_fixings_right)
-
+    
+    if tree.root.options[:fixings_verbose]
+    	println("Extra fixings left = ", extra_fixings_left)
+	    println("Extra fixings right = ", extra_fixings_right)
+    end
+    
     # ---- node info ----
     info_left = (
         active_set=active_set_left,
@@ -815,9 +821,11 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     lower_bound_base = primal - node.dual_gap
     @assert isfinite(lower_bound_base)
     
-    #println("Current node depth is = ", get_binary_node_depth(node))
-    #extra_fixings_left = 0
-    #extra_fixings_right = 0
+    if tree.root.options[:fixings_verbose]
+    	println("Current node depth is = ", get_binary_node_depth(node))
+    end
+    extra_fixings_left = 0
+    extra_fixings_right = 0
 
     #compute new left and right lower- / upper- bounds
     varbounds_left  = copy(node.local_bounds)
@@ -828,17 +836,20 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     #compute the bound propagations from the user provided propagation routine
     infeasible_left, prop_info_left = apply_propagation_routine!(tree,varbounds_left.lower_bounds,varbounds_left.upper_bounds)
     infeasible_right, prop_info_right = apply_propagation_routine!(tree,varbounds_right.lower_bounds,varbounds_right.upper_bounds)
-    #extra_fixings_left += prop_info_left
-    #extra_fixings_right += prop_info_right
+    extra_fixings_left += prop_info_left
+    extra_fixings_right += prop_info_right
 
     #pseudocost branching info
     left_distance = x[vidx] - floor(x[vidx])
     right_distance = ceil(x[vidx]) - x[vidx]
     
-    #println("Extra fixings left = ", extra_fixings_left)
-    #println("Pruned left child: ", user_prune_left)
-    #println("Extra fixings right = ", extra_fixings_right)
-    #println("Pruned left child: ", user_prune_right)
+    if tree.root.options[:fixings_verbose]
+    	println("Extra fixings left = ", extra_fixings_left)
+	    println("Pruned left child: ", user_prune_left)
+	    println("Extra fixings right = ", extra_fixings_right)
+	    println("Pruned left child: ", user_prune_right)
+    end
+    
 
     #branch callbacks
     user_prune_left  = infeasible_left
@@ -959,9 +970,11 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
         end
     end
     O === nothing && return
-    #println("Current node depth is = ", get_binary_node_depth(node))
-    #extra_fixings_left = 0
-    #extra_fixings_right = 0
+    if tree.root.options[:fixings_verbose]
+    	println("Current node depth is = ", get_binary_node_depth(node))
+    end
+    extra_fixings_left = 0
+    extra_fixings_right = 0
     
     # get iterate, primal and lower bound
     x = get_relaxed_values(tree, node)
@@ -976,7 +989,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     for o in O
         push!(varbounds_left.upper_bounds,  (o => floor(x[o])))
     end
-    #extra_fixings_left += length(O) - 1
+    extra_fixings_left += length(O) - 1
 	
     #enter constraint propagation / orbital fixing for loop
     #create seperate loops for left and right child nodes
@@ -991,7 +1004,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     	infeasible_left && break
     	S_left = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_left, fixing_fn)
     	isempty(S_left) && break
-    	#extra_fixings_left += length(S_left) + length(pil)
+    	extra_fixings_left += length(S_left) + length(pil)
 	end
 
     # right loop
@@ -1001,7 +1014,7 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     	infeasible_right && break
     	S_right = fixing_fn === nothing ? Int[] : apply_orbital_fixing!(varbounds_right, fixing_fn)
     	isempty(S_right) && break
-    	#extra_fixings_right += length(S_right) + length(pir)
+    	extra_fixings_right += length(S_right) + length(pir)
 	end
 
     #pseudocost branching info
@@ -1057,10 +1070,12 @@ function get_orbital_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode,
     
     fw_dual_gap_limit = max(tree.root.options[:dual_gap_decay_factor] * node.fw_dual_gap_limit, tree.root.options[:min_node_fw_epsilon])
     
-    #println("Extra fixings left = ", extra_fixings_left)
-    #println("Pruned left child: ", user_prune_left)
-    #println("Extra fixings right = ", extra_fixings_right)
-    #println("Pruned left child: ", user_prune_right)
+    if tree.root.options[:fixings_verbose]
+    	println("Extra fixings left = ", extra_fixings_left)
+	    println("Pruned left child: ", user_prune_left)
+	    println("Extra fixings right = ", extra_fixings_right)
+	    println("Pruned left child: ", user_prune_right)
+    end
 
     #node info
     info_left = (

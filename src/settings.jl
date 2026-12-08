@@ -45,7 +45,8 @@ Available settings:
 - `ignore_lower_bound` if `true`, the lower bound obtain by Frank-Wolfe is ignored and in the logs, only Inf will be printed. Per default, this is `true` for the `HEURISTIC` mode and `false` for the `OPTIMAL` mode.
 - `start_solution` an initial solution can be provided if known. It will be used as the initial incumbent.
 - `use_shadow_set` the shadow set is the set of discarded vertices which is inherited by the children nodes. It is used to avoid recomputing of vertices in case the LMO is expensive. In case of a cheap LMO, performance might improve by disabling this option. Per default, this is `true`.
-- 'propagation_routine'if provided by the user it propagates tighter integer variable bounds using the method specified by the user.
+- 'propagation_routine' if provided by the user it propagates tighter integer variable bounds using the method specified by the user.
+- 'fixings_verbose' if true will print the node depth, number of extra variables fixed by orbital branching or propagations
 """
 function settings_bnb(; mode::Mode=Boscia.DEFAULT_MODE)
     traverse_strategy = BestFirstSearch()
@@ -58,6 +59,7 @@ function settings_bnb(; mode::Mode=Boscia.DEFAULT_MODE)
     start_solution = nothing
     use_shadow_set = true
     propagation_routine = nothing
+    fixings_verbose = false
     node_limit = if mode == HEURISTIC_MODE
         1000
     else
@@ -93,7 +95,8 @@ function settings_bnb(; mode::Mode=Boscia.DEFAULT_MODE)
         :ignore_lower_bound => ignore_lower_bound,
         :start_solution => start_solution,
         :use_shadow_set => use_shadow_set,
-        :propagation_routine => propagation_routine
+        :propagation_routine => propagation_routine,
+        :fixings_verbose => fixings_verbose
     )
 end
 
