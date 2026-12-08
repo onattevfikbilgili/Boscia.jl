@@ -845,9 +845,9 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     
     if tree.root.options[:fixings_verbose]
     	println("Extra fixings left = ", extra_fixings_left)
-	    println("Pruned left child: ", user_prune_left)
+	    println("Pruned left child: ", infeasible_left)
 	    println("Extra fixings right = ", extra_fixings_right)
-	    println("Pruned left child: ", user_prune_right)
+	    println("Pruned left child: ", infeasible_right)
     end
     
 
