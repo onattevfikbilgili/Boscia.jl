@@ -836,8 +836,8 @@ function get_propagating_nodes_info(tree::BnBTree, node::FrankWolfeNode, vidx::I
     #compute the bound propagations from the user provided propagation routine
     infeasible_left, prop_info_left = apply_propagation_routine!(tree,varbounds_left.lower_bounds,varbounds_left.upper_bounds)
     infeasible_right, prop_info_right = apply_propagation_routine!(tree,varbounds_right.lower_bounds,varbounds_right.upper_bounds)
-    extra_fixings_left += prop_info_left
-    extra_fixings_right += prop_info_right
+    extra_fixings_left += length(prop_info_left)
+    extra_fixings_right += length(prop_info_right)
 
     #pseudocost branching info
     left_distance = x[vidx] - floor(x[vidx])
