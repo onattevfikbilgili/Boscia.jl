@@ -632,8 +632,10 @@ function apply_orbital_fixing!(varbounds::IntegerBounds, orbits_fn::Function)
     return S
 end
 
-"""Return a fresh single-atom active set whose atom satisfies `varbounds`.
-Returns `nothing` if the bounds are infeasible (caller should prune)."""
+"""
+Return a fresh single-atom active set whose atom satisfies `varbounds`.
+Returns `nothing` if the bounds are infeasible (caller should prune).
+"""
 function fresh_active_set(tree, varbounds, n_vars)
     build_LMO(
         tree.root.problem.tlmo,
@@ -646,6 +648,40 @@ function fresh_active_set(tree, varbounds, n_vars)
     end
     v = compute_extreme_point(tree.root.problem.tlmo, ones(n_vars))
     return FrankWolfe.ActiveSet([(1.0, v)])
+end
+
+
+"""
+		construct_reynolds_operator(orbits::Vector{Vector{Int}},tree.root.options[:variant].dimension::Int)
+
+Given the orbits constructs the Reynolds Operator which is used by symmetric frank wolfe
+"""
+function construct_reynolds_operator(orbits::Vector{Vector{Int}})
+	function reynolds(x::Vector{Float64})
+		output = copy(x)
+		avg = 0.0
+		for orbit in orbits
+			avg = 0.0
+			orbit_size = length(orbit)
+			for index in orbit
+				avg += x[index]
+			end
+			avg = avg / orbit_size
+			for index in orbit
+				output[index] = avg
+			end
+		end
+		return output
+	end
+	
+	return reynolds
+end
+
+function default_reynolds_constructor()
+	function reynolds(x::Vector{Float64})
+		return x
+	end
+	return reynolds
 end
 
 # utility function to print the values of the parameters

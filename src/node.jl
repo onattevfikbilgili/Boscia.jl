@@ -517,6 +517,12 @@ function evaluate_node!(tree::BnBTree, node::FrankWolfeNode)
 	        end
 	    end
     end
+    
+    # compute the orbits if we are using symmetric frank wolfe, use it to construct the reynolds operator
+    if tree.root.options[:variant] isa SymmetricFrankWofe
+    	orbits = tree.root.options[:variant].orbits_fn(tree, node)
+    	tree.root.options[:variant].Reynolds_Operator = construct_reynolds_operator(orbits)
+    end
 
     if tree.root.options[:propagate_bounds] !== nothing
         tree.root.options[:propagate_bounds](tree, node)
@@ -596,6 +602,10 @@ function evaluate_node!(tree::BnBTree, node::FrankWolfeNode)
 
     # Call heuristic 
     run_heuristics(tree, x, tree.root.options[:heuristics])
+    
+    if tree.root.options[:variant] isa SymmetricFrankWofe
+    	tree.root.options[:variant].Reynolds_Operator = default_reynolds_constructor()
+    end
     
     if !(tree.root.options[:objective_gradient_builder] === nothing)
     	tree.root.problem.f, tree.root.problem.g =

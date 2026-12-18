@@ -566,3 +566,78 @@ function solve_frank_wolfe(
 end
     
 Base.print(io::IO, ::StochasticFrankWolfe) = print(io, "Stochastic-FrankWolfe")
+
+"""
+		Symmetric Frank Wolfe
+
+Symmetric Frank Wolfe exploits a group action acting on the domain of the objective function that is an invariant of the objective and maps (continuous)feasible solutions onto other feasibles solutions.
+The Reynolds operator defined by is action is used on the LMO, and frank wolfe iterates in image of the feasible reigon under the reynolds operator.
+Reynolds operator wraps around the node BLMO, so primal solutions provided by the LMO can still be used to update the incumbent solution.
+"""
+
+mutable struct SymmetricFrankWolfe <: SimpleFrankWolfe
+	orbits_fn::Function
+	Reynolds_Operator::Function
+	dimension::Int
+end
+
+struct ReynoldsLMO <: FrankWolfe.LinearMinimizationOracle
+	Reynolds_Operator::Function
+	original_lmo::FrankWolfe.LinearMinimizationOracle
+end
+
+function FrankWolfe.compute_extreme_point(
+    lmo::ReynoldsLMO,
+    direction;
+    v = nothing,
+    kwargs...
+)
+	return lmo.Reynolds_Operator(Frank_Wolfe.compute_extreme_point(lmo.original_lmo,direction))
+end
+
+function solve_frank_wolfe(
+    fw::SymmetricFrankWolfe,
+    f,
+    grad!,
+    lmo,
+    active_set=nothing;
+    line_search::FrankWolfe.LineSearchMethod = FrankWolfe.Nonconvex(),
+    epsilon = 1e-7,
+    max_iteration = 10000,
+    add_dropped_vertices = false,
+    use_extra_vertex_storage = false,
+    extra_vertex_storage = nothing,
+    callback = nothing,
+    lazy = false,
+    lazy_tolerance = 2.0,
+    timeout = Inf,
+    verbose = false,
+    workspace = nothing,
+    kwargs...,
+)
+	#define the symmetric LMO
+	symmetric_lmo = ReynoldsLMO(fw.Reynolds_Operator,lmo)
+	#get a randomized starting point
+    x0 = FrankWolfe.compute_extreme_point(symmetric_lmo, rand(fw.dimension))
+    #use blended pairwise frank wolfe
+    x, _, primal, dual_gap, status, _, active_set =
+        FrankWolfe.blended_pairwise_conditional_gradient(
+            f,
+            grad!,
+            symmetric_lmo,
+            x0,
+            line_search=line_search,
+            epsilon=epsilon,
+            max_iteration=max_iteration,
+            add_dropped_vertices=add_dropped_vertices,
+            use_extra_vertex_storage=use_extra_vertex_storage,
+            extra_vertex_storage=extra_vertex_storage,
+            callback=callback,
+            lazy=lazy,
+            sparsity_control=lazy_tolerance,
+            timeout=timeout,
+            verbose=verbose,
+        )
+    
+    return x, primal, dual_gap, status, nothing
+end
