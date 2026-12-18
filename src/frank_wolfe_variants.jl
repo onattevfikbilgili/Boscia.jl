@@ -592,7 +592,7 @@ function FrankWolfe.compute_extreme_point(
     v = nothing,
     kwargs...
 )
-	return lmo.Reynolds_Operator(Frank_Wolfe.compute_extreme_point(lmo.original_lmo,direction))
+	return lmo.Reynolds_Operator(FrankWolfe.compute_extreme_point(lmo.original_lmo,direction))
 end
 
 function solve_frank_wolfe(
